@@ -1,0 +1,90 @@
+<!doctype html>
+const el = document.getElementById(k);
+if (el) el.value = params.get(k) || "direct";
+});
+
+
+// --- Lead ID ---
+const leadId = () => 'L' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,8).toUpperCase();
+document.getElementById('lead_id').value = leadId();
+
+
+// --- Simple validation helpers ---
+const sgMobile = v => /^(\+65)?[\s-]*[689]\d{7}$/.test(v.trim());
+
+
+// --- Success / Error panels ---
+const formPanel = document.getElementById('panel-form');
+const successPanel = document.getElementById('panel-success');
+const errorMsg = document.getElementById('errorMsg');
+
+
+// --- Submit handler ---
+document.getElementById('leadForm').addEventListener('submit', async (e)=>{
+e.preventDefault();
+errorMsg.style.display = 'none';
+
+
+const data = Object.fromEntries(new FormData(e.target).entries());
+
+
+// Field checks
+if(!data.fullName || !data.carplate || !data.expiry || !data.station || !document.getElementById('consent_contact').checked){
+errorMsg.style.display = 'block';
+return;
+}
+if(!sgMobile(data.mobile)){
+errorMsg.textContent = 'Enter a valid Singapore mobile number.';
+errorMsg.style.display = 'block';
+return;
+}
+
+
+// Enrich payload
+data.lead_id = document.getElementById('lead_id').value || leadId();
+data.timestamp_iso = new Date().toISOString();
+data.campaign = 'esso_singlife_2025';
+
+
+// Optional: generate a client-side voucher token for display/logging (actual voucher should be server-issued)
+data.voucher_hint = 'V-' + Math.random().toString(36).slice(2,10).toUpperCase();
+
+
+// --- SEND to your automation webhook (Zapier/Make/Cloud Function) ---
+// Replace the placeholder URL below with your real endpoint.
+const WEBHOOK_URL = 'https://hooks.zapier.com/hooks/catch/XXXXXXX/XXXXXXXX/';
+
+
+try{
+const res = await fetch(WEBHOOK_URL, {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify(data)
+});
+
+
+if(!res.ok){
+throw new Error('Network response was not ok');
+}
+
+
+// Optimistic UI: show success
+document.getElementById('echoMobile').textContent = data.mobile;
+document.getElementById('echoExpiry').textContent = new Date(data.expiry).toLocaleDateString('en-SG', {year:'numeric', month:'long', day:'numeric'});
+formPanel.style.display = 'none';
+successPanel.style.display = 'block';
+
+
+}catch(err){
+console.error(err);
+errorMsg.textContent = 'Submission failed. Please try again in a moment.';
+errorMsg.style.display = 'block';
+}
+});
+
+
+// Year footer
+document.getElementById('year').textContent = new Date().getFullYear();
+</script>
+</body>
+</html>
